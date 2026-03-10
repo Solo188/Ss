@@ -1,51 +1,75 @@
 package com.example.touchlock;
 
 import android.accessibilityservice.AccessibilityService;
-import android.view.accessibility.AccessibilityEvent;
+import android.graphics.Color;
 import android.graphics.PixelFormat;
-import android.view.WindowManager;
-import android.view.View;
+import android.view.*;
+import android.widget.*;
+import android.view.accessibility.AccessibilityEvent;
 
 public class TouchLockAccessibilityService extends AccessibilityService {
-    public static TouchLockAccessibilityService instance; // Статическая ссылка
+    public static TouchLockAccessibilityService instance;
     private WindowManager windowManager;
-    private View overlayView;
+    private LinearLayout layout;
+    private String currentPassword = "";
     private boolean isLocked = false;
 
     @Override
-    public void onCreate() {
-        super.onCreate();
-        instance = this; // Регистрируем службу
-    }
+    protected void onServiceConnected() { instance = this; }
 
-    public void lock() {
+    public void lock(String password) {
         if (isLocked) return;
+        this.currentPassword = password;
         windowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
-        overlayView = new View(this);
-        overlayView.setBackgroundColor(0x02000000);
+
+        // Создаем контейнер для интерфейса
+        layout = new LinearLayout(this);
+        layout.setOrientation(LinearLayout.VERTICAL);
+        layout.setGravity(Gravity.CENTER);
+        layout.setBackgroundColor(Color.parseColor("#EE000000")); // Темный фон
+
+        // Поле ввода
+        EditText passwordInput = new EditText(this);
+        passwordInput.setHint("Введите пароль");
+        passwordInput.setHintTextColor(Color.GRAY);
+        passwordInput.setTextColor(Color.WHITE);
+        passwordInput.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+        layout.addView(passwordInput, new LinearLayout.LayoutParams(600, 150));
+
+        // Кнопка разблокировки
+        Button unlockBtn = new Button(this);
+        unlockBtn.setText("РАЗБЛОКИРОВАТЬ");
+        unlockBtn.setBackgroundColor(Color.parseColor("#FF5722"));
+        unlockBtn.setTextColor(Color.WHITE);
+        unlockBtn.setOnClickListener(v -> {
+            if (passwordInput.getText().toString().equals(currentPassword)) {
+                unlock();
+            } else {
+                Toast.makeText(this, "Неверный код!", Toast.LENGTH_SHORT).show();
+            }
+        });
+        layout.addView(unlockBtn, new LinearLayout.LayoutParams(600, 150));
 
         WindowManager.LayoutParams params = new WindowManager.LayoutParams(
                 WindowManager.LayoutParams.MATCH_PARENT,
                 WindowManager.LayoutParams.MATCH_PARENT,
                 WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL |
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN | WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH,
                 PixelFormat.TRANSLUCENT);
 
-        overlayView.setOnTouchListener((v, event) -> true);
-        windowManager.addView(overlayView, params);
+        windowManager.addView(layout, params);
         isLocked = true;
     }
 
     public void unlock() {
-        if (isLocked && overlayView != null) {
-            windowManager.removeView(overlayView);
-            overlayView = null;
+        if (isLocked && layout != null) {
+            windowManager.removeView(layout);
+            layout = null;
             isLocked = false;
         }
     }
 
     @Override public void onAccessibilityEvent(AccessibilityEvent event) {}
-    @Override public void onInterrupt() { instance = null; }
-    @Override public void onDestroy() { instance = null; super.onDestroy(); }
+    @Override public void onInterrupt() {}
 }
+
